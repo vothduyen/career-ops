@@ -20,6 +20,20 @@
 #   4. Adjust search_queries for your preferred job boards
 #   5. Set enabled: false on companies you don't care about
 
+# -- scan-smart settings (used by npm run scan:smart) --
+# Optional. Controls Phase 2 (Playwright browser fallback) behaviour.
+
+# smart_scan:
+#   # language: Only accept career pages whose html[lang] starts with this value.
+#   # Pages with no lang attribute are always accepted (language unknown = don't skip).
+#   # Examples: "en" (English-only), "de" (German-only), "fr" (French-only)
+#   language: en
+#
+#   # skip_spa_hydration: ATS types that should NOT get the 2-second hydration wait.
+#   # By default Ashby / Lever / Workday / Greenhouse / Teamtailor wait for JS to render.
+#   # Add a type here if the page is already fully loaded at DOMContentLoaded on your network.
+#   skip_spa_hydration: []
+
 # -- Title filter --
 # The scanner uses these keywords to decide if a title is relevant.
 # At least 1 positive must match AND 0 negatives must match (case-insensitive).

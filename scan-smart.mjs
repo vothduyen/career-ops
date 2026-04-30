@@ -290,7 +290,7 @@ function looksLikeNavText(text) {
   return NAV_PREFIXES.some(p => lower.startsWith(p)) || lower === lower.toUpperCase();
 }
 
-async function browserScanCompany(page, company, titleFilter, seenUrls, seenCompanyRoles, spaSkipSet) {
+async function browserScanCompany(page, company, titleFilter, seenUrls, seenCompanyRoles, spaSkipSet, requiredLang = null) {
   const careersUrl = company.careers_url;
   if (!careersUrl) return { jobs: [], atsType: 'unknown', error: 'no careers_url configured' };
 
@@ -300,6 +300,15 @@ async function browserScanCompany(page, company, titleFilter, seenUrls, seenComp
   try {
     await page.goto(careersUrl, { waitUntil: 'domcontentloaded', timeout: BROWSER_TIMEOUT_MS });
     if (needsHydration) await new Promise(r => setTimeout(r, SPA_HYDRATION_MS));
+
+    // Language filter: skip page if html[lang] is set and doesn't match requiredLang.
+    // No lang attribute = language unknown, proceed anyway.
+    if (requiredLang) {
+      const pageLang = await page.evaluate(() => (document.documentElement.lang || '').toLowerCase().trim());
+      if (pageLang && !pageLang.startsWith(requiredLang)) {
+        return { jobs: [], atsType, skippedLang: pageLang };
+      }
+    }
 
     const links = await page.evaluate(() =>
       Array.from(document.querySelectorAll('a[href]'))
@@ -372,6 +381,9 @@ async function main() {
     spaSkipSet.add(t.toLowerCase());
   }
 
+  // Language filter: e.g. smart_scan.language: en  → skip non-English pages in browser phase
+  const requiredLang = (config.smart_scan?.language || '').toLowerCase().trim() || null;
+
   const targets = allCompanies
     .filter(c => !filterCompany || c.name.toLowerCase().includes(filterCompany))
     .filter(c => !excludeCompany || !c.name.toLowerCase().includes(excludeCompany));
@@ -388,7 +400,7 @@ async function main() {
   const seenCompanyRoles = loadSeenCompanyRoles();
 
   const newOffers = [];
-  let totalFound = 0, totalFiltered = 0, totalDupes = 0;
+  let totalFound = 0, totalFiltered = 0, totalDupes = 0, langSkipped = 0;
   const apiErrors = [];
   const browserErrors = [];
   const browserTargets = [];
@@ -442,6 +454,9 @@ async function main() {
     if (spaSkipSet.size > 0) {
       console.log(`  SPA hydration disabled for: ${[...spaSkipSet].join(', ')}`);
     }
+    if (requiredLang) {
+      console.log(`  Language filter: ${requiredLang} (pages with a different html[lang] are skipped)`);
+    }
 
     let playwright;
     try {
@@ -461,10 +476,12 @@ async function main() {
           const page = await context.newPage();
           try {
             const result = await browserScanCompany(
-              page, company, titleFilter, seenUrls, seenCompanyRoles, spaSkipSet
+              page, company, titleFilter, seenUrls, seenCompanyRoles, spaSkipSet, requiredLang
             );
             if (result.error) {
               browserErrors.push({ company: company.name, error: result.error });
+            } else if (result.skippedLang) {
+              langSkipped++;
             } else {
               totalFound += result.jobs.length;
               newOffers.push(...result.jobs);
@@ -500,6 +517,9 @@ async function main() {
   console.log(`${'Total jobs found:'.padEnd(w)} ${totalFound}`);
   console.log(`${'Filtered by title:'.padEnd(w)} ${totalFiltered} removed`);
   console.log(`${'Duplicates:'.padEnd(w)} ${totalDupes} skipped`);
+  if (langSkipped > 0) {
+    console.log(`${'Lang-skipped (browser):'.padEnd(w)} ${langSkipped} (not ${requiredLang})`);
+  }
   console.log(`${'New offers added:'.padEnd(w)} ${newOffers.length}`);
 
   const allErrors = [
