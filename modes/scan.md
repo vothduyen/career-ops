@@ -2,7 +2,11 @@
 
 Escanea portales de empleo configurados, filtra por relevancia de título, y añade nuevas ofertas al pipeline para evaluación posterior.
 
-> **Nota (v1.5+):** El escáner por defecto (`scan.mjs` / `npm run scan`) es **zero-token** y sólo consulta directamente las APIs públicas de Greenhouse, Ashby y Lever. Los niveles con Playwright/WebSearch descritos abajo son el flujo **agente** (ejecutado por Claude/Codex), no lo que hace `scan.mjs`. Si una empresa no tiene API Greenhouse/Ashby/Lever, `scan.mjs` la ignorará; para esos casos, el agente debe completar manualmente el Nivel 1 (Playwright) o Nivel 3 (WebSearch).
+> **Nota (v1.6+):** Hay dos escáneres disponibles:
+> - **`npm run scan`** (`scan.mjs`) — zero-token, sólo APIs públicas de Greenhouse, Ashby y Lever. Rápido, sin coste. Las empresas sin API son ignoradas.
+> - **`npm run scan:smart`** (`scan-smart.mjs`) — **recomendado**. Hace primero la fase API (igual que `scan.mjs`) y luego usa Playwright como fallback para las empresas sin API detectable. Soporta `--dry-run`, `--company`, `--exclude`, `--api-only`, `--browser-only`, y `--skip-spa` para desactivar la espera de hidratación SPA en ATS específicos.
+>
+> Los niveles con WebSearch descritos abajo son el flujo **agente** (ejecutado por Claude), no el de los scripts.
 
 ## Ejecución recomendada
 
